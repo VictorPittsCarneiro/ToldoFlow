@@ -74,16 +74,6 @@ O backend é um Web App do Apps Script que responde a um `POST` com `{ action, .
 
 ---
 
-## 📌 Roadmap
-
-- [ ] Drag & drop entre colunas do Kanban
-- [ ] Notificações de prazo (e-mail/WhatsApp)
-- [ ] Anexos de fotos por microtarefa
-- [ ] PWA / modo offline com service worker
-- [ ] Multi-tenant (várias filiais)
-
----
-
 ## 📄 Licença
 
 MIT — sinta-se livre para usar, adaptar e melhorar.
