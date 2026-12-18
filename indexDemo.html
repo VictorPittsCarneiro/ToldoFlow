@@ -1,0 +1,2063 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="icon" type="image/svg+xml"
+  href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMDAgMTAwIj48dGV4dCB5PSIuOWVtIiBmb250LXNpemU9IjkwIj7im7HvuI88L3RleHQ+PC9zdmc+">
+  <title>Toldo Flow OS</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <style>
+    :root {
+      --bg-body: #f1f5f9;
+      --primary-dark: #0f172a;
+    }
+
+    body {
+      background-color: var(--bg-body);
+      font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      min-height: 100vh;
+    }
+
+    .navbar-custom {
+      background-color: var(--primary-dark);
+    }
+
+    .kanban-board {
+      display: flex;
+      gap: 1rem;
+      overflow-x: auto;
+      padding-bottom: 1rem;
+      align-items: flex-start;
+    }
+
+    .kanban-col {
+      min-width: 290px;
+      width: 290px;
+      background-color: #e2e8f0;
+      border-radius: 10px;
+      padding: 0.75rem;
+      max-height: calc(100vh - 190px);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .kanban-cards {
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+      padding-right: 3px;
+    }
+
+    .os-card {
+      background: #fff;
+      border-radius: 8px;
+      padding: 0.85rem;
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.06);
+      border-left: 5px solid #2563eb;
+      cursor: pointer;
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .os-card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 12px rgba(0, 0, 0, 0.1);
+    }
+
+    .micro-item {
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 0.75rem;
+      background: #fff;
+      transition: background 0.2s;
+    }
+
+    .micro-item.done {
+      background: #f8fafc;
+      opacity: 0.75;
+    }
+
+    .micro-item.done .micro-title {
+      text-decoration: line-through;
+      color: #64748b;
+    }
+
+    .form-check-input-lg {
+      width: 1.35rem;
+      height: 1.35rem;
+      cursor: pointer;
+    }
+
+    #loading-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.65);
+      z-index: 2000;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      color: #fff;
+      flex-direction: column;
+    }
+
+    @media print {
+      .no-print {
+        display: none !important;
+      }
+
+      body {
+        background: #fff;
+      }
+
+      .card {
+        border: 1px solid #ccc !important;
+        box-shadow: none !important;
+      }
+    }
+  </style>
+</head>
+
+<body>
+
+  <div id="loading-overlay">
+    <div class="spinner-border text-light mb-2" role="status"></div>
+    <div id="loading-text" class="fw-semibold">Sincronizando com Google Sheets...</div>
+  </div>
+
+  <nav id="main-navbar" class="navbar navbar-expand-lg navbar-dark navbar-custom shadow-sm d-none no-print">
+    <div class="container-fluid">
+      <a class="navbar-brand fw-bold" href="#">⛱️ Toldo Flow OS</a>
+      <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navContent">
+        <span class="navbar-toggler-icon"></span>
+      </button>
+      <div class="collapse navbar-collapse" id="navContent">
+        <ul class="navbar-nav me-auto mb-2 mb-lg-0" id="menu-tabs"></ul>
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+          <span id="connection-badge" class="badge bg-secondary">Modo Demo Local</span>
+          <button id="btn-config-api" type="button" class="btn btn-outline-light btn-sm"
+            title="Conectar Planilha Google">⚙️ API Sheets</button>
+          <button id="btn-sync" type="button" class="btn btn-outline-info btn-sm" title="Atualizar dados">🔄</button>
+          <span id="user-info" class="text-white small ms-2"></span>
+          <button id="btn-logout" type="button" class="btn btn-danger btn-sm">Sair</button>
+        </div>
+      </div>
+    </div>
+  </nav>
+
+  <div id="login-screen" class="container py-5">
+    <div class="row justify-content-center">
+      <div class="col-md-5 col-lg-4">
+        <div class="card shadow border-0 rounded-4">
+          <div class="card-body p-4">
+            <div class="text-center mb-3">
+              <h3 class="fw-bold mb-1">⛱️ Toldo Flow OS</h3>
+              <p class="text-muted small">Gestão de OS, Equipes e Chão de Fábrica</p>
+            </div>
+            <form id="form-login" novalidate>
+              <div class="mb-3">
+                <label class="form-label fw-semibold small">Funcionário</label>
+                <input type="email" id="login-email-input" class="form-control" placeholder="seu.email@empresa.com"
+                  required>
+              </div>
+              <div class="mb-3">
+                <label class="form-label fw-semibold small">PIN de Acesso</label>
+                <input type="password" id="login-pin-input" class="form-control text-center fw-bold fs-5" maxlength="4"
+                  placeholder="****" required>
+              </div>
+              <div id="login-alert" class="alert alert-danger py-2 small d-none">PIN incorreto.</div>
+              <button type="submit" class="btn btn-primary w-100 fw-semibold py-2 mb-3">Entrar no Sistema</button>
+            </form>
+            <div class="border-top pt-3">
+              <div class="d-flex justify-content-between align-items-center mb-1">
+                <span class="small fw-semibold text-muted d-none">Conexão Google Sheets:</span>
+                <button id="btn-login-config" type="button"
+                  class="btn btn-link btn-sm p-0 text-decoration-none">Configurar URL /exec</button>
+              </div>
+              <div id="login-api-status" class="small text-secondary d-none">Usando dados locais de demonstração.</div>
+
+              <!-- 🔽 NOVO: dica de credenciais demo -->
+              <div id="demo-creds-hint" class="alert alert-warning small mt-2 mb-0 d-none">
+                <strong>🟡 Modo Demo Offline ativo.</strong> Use uma destas credenciais:<br>
+                • <code>carlosmendes@email.com</code> / PIN <code>1234</code> — ADMIN<br>
+                • <code>anapaula@email.com</code> / PIN <code>2222</code> — LIDER<br>
+                • <code>joaosilva@email.com</code> / PIN <code>1111</code> — OPERADOR
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <main id="app-content" class="container-fluid py-3 d-none">
+
+    <section id="view-worker" class="d-none">
+      <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+        <div>
+          <h4 class="fw-bold mb-0">👷 Minha Fila de Microtarefas</h4>
+          <p class="text-muted small mb-0">Marque as etapas concluídas para liberar o avanço da OS.</p>
+        </div>
+        <span id="worker-counter" class="badge bg-success fs-6 px-3 py-2">0 pendentes</span>
+      </div>
+      <div id="worker-list" class="row g-3"></div>
+    </section>
+
+    <section id="view-kanban" class="d-none">
+      <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+        <div>
+          <h4 class="fw-bold mb-0">📋 Quadro Kanban de Produção</h4>
+          <p class="text-muted small mb-0">Clique no card para gerenciar tarefas, microtarefas, atribuir funcionários ou
+            avançar setor.</p>
+        </div>
+        <div class="d-flex gap-2">
+          <input type="text" id="kanban-filter" class="form-control form-control-sm" style="width: 220px;"
+            placeholder="Buscar OS ou cliente...">
+          <button id="btn-create-os" type="button" class="btn btn-primary btn-sm fw-semibold">+ Nova OS</button>
+        </div>
+      </div>
+      <div id="kanban-container" class="kanban-board"></div>
+    </section>
+
+    <section id="view-dashboard" class="d-none">
+      <h4 class="fw-bold mb-3">📊 Dashboard de Gestão & Gargalos</h4>
+      <div id="kpi-row" class="row g-3 mb-4"></div>
+      <div class="row g-3">
+        <div class="col-lg-6">
+          <div class="card border-0 shadow-sm h-100">
+            <div class="card-body">
+              <h6 class="fw-bold mb-3">Distribuição de OS por Setor (Gargalos)</h6>
+              <div id="chart-sectors"></div>
+            </div>
+          </div>
+        </div>
+        <div class="col-lg-6">
+          <div class="card border-0 shadow-sm h-100">
+            <div class="card-body">
+              <h6 class="fw-bold mb-3">Execução de Microtarefas por Funcionário</h6>
+              <div id="chart-workers"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="view-reports" class="d-none">
+      <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3 no-print">
+        <div>
+          <h4 class="fw-bold mb-0">📄 Relatórios Gerenciais & Auditoria</h4>
+          <p class="text-muted small mb-0">Acompanhamento de prazos, histórico de setores e exportação.</p>
+        </div>
+        <div class="d-flex gap-2">
+          <button id="btn-export-csv" type="button" class="btn btn-outline-success btn-sm fw-semibold">📥 Baixar
+            CSV</button>
+          <button id="btn-print-report" type="button" class="btn btn-primary btn-sm fw-semibold">🖨️ Imprimir</button>
+        </div>
+      </div>
+      <div class="card border-0 shadow-sm mb-4">
+        <div class="card-body">
+          <h6 class="fw-bold mb-3">Posição Atual das Ordens de Serviço</h6>
+          <div class="table-responsive">
+            <table class="table table-hover align-middle small">
+              <thead class="table-light">
+                <tr>
+                  <th>Código</th>
+                  <th>Cliente</th>
+                  <th>Toldo & Medidas</th>
+                  <th>Setor Atual</th>
+                  <th>Microtarefas</th>
+                  <th>Prazo</th>
+                  <th>Status Prazo</th>
+                </tr>
+              </thead>
+              <tbody id="report-os-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+      <div class="card border-0 shadow-sm">
+        <div class="card-body">
+          <h6 class="fw-bold mb-3">Histórico de Movimentação entre Setores</h6>
+          <div class="table-responsive">
+            <table class="table table-sm align-middle small">
+              <thead class="table-light">
+                <tr>
+                  <th>Data/Hora</th>
+                  <th>OS</th>
+                  <th>Origem</th>
+                  <th>Destino</th>
+                  <th>Responsável</th>
+                  <th>Observação</th>
+                </tr>
+              </thead>
+              <tbody id="report-hist-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="view-cadastros" class="d-none">
+      <div class="mb-3">
+        <h4 class="fw-bold mb-0">👥 Cadastros de Equipes & Funcionários</h4>
+        <p class="text-muted small mb-0">Crie, edite ou remova equipes por setor e gerencie os acessos da equipe.</p>
+      </div>
+      <div class="row g-4">
+        <div class="col-lg-5">
+          <div class="card border-0 shadow-sm mb-3">
+            <div class="card-header bg-primary text-white fw-bold" id="titulo-form-equipe">+ Nova Equipe</div>
+            <div class="card-body">
+              <form id="form-equipe">
+                <input type="hidden" id="cad-eq-id">
+                <div class="mb-3">
+                  <label class="form-label small fw-semibold">Nome da Equipe *</label>
+                  <input type="text" id="cad-eq-nome" class="form-control" placeholder="Ex: Serralheria Turno B"
+                    required>
+                </div>
+                <div class="mb-3">
+                  <label class="form-label small fw-semibold">Setor Vinculado *</label>
+                  <select id="cad-eq-setor" class="form-select" required></select>
+                </div>
+                <div class="d-flex gap-2">
+                  <button type="submit" class="btn btn-primary w-100 fw-semibold" id="btn-submit-equipe">Cadastrar
+                    Equipe</button>
+                  <button type="button" class="btn btn-outline-secondary d-none"
+                    id="btn-cancel-equipe">Cancelar</button>
+                </div>
+              </form>
+            </div>
+          </div>
+          <div class="card border-0 shadow-sm">
+            <div class="card-body">
+              <h6 class="fw-bold mb-2">Equipes Cadastradas</h6>
+              <ul class="list-group list-group-flush small" id="lista-equipes-cad"></ul>
+            </div>
+          </div>
+        </div>
+        <div class="col-lg-7">
+          <div class="card border-0 shadow-sm mb-3">
+            <div class="card-header bg-dark text-white fw-bold" id="titulo-form-func">+ Novo Funcionário</div>
+            <div class="card-body">
+              <form id="form-funcionario">
+                <input type="hidden" id="cad-func-id">
+                <div class="row g-2 mb-3">
+                  <div class="col-md-6">
+                    <label class="form-label small fw-semibold">Nome e Função *</label>
+                    <input type="text" id="cad-func-nome" class="form-control" placeholder="Ex: Rafael Costa (Soldador)"
+                      required>
+                  </div>
+                  <div class="col-md-6">
+                    <label class="form-label small fw-semibold">Email *</label>
+                    <input type="email" id="cad-func-email" class="form-control" placeholder="E-mail de acesso"
+                      required>
+                  </div>
+                  <div class="col-md-6">
+                    <label class="form-label small fw-semibold">Equipe *</label>
+                    <select id="cad-func-equipe" class="form-select" required></select>
+                  </div>
+                  <div class="col-md-5">
+                    <label class="form-label small fw-semibold">Perfil de Acesso *</label>
+                    <select id="cad-func-perfil" class="form-select" required>
+                      <option value="OPERADOR">OPERADOR (Chão de Fábrica)</option>
+                      <option value="LIDER">LIDER (Líder de Setor / PCP)</option>
+                      <option value="ADMIN">ADMIN (Gestor Geral)</option>
+                    </select>
+                  </div>
+                  <div class="col-md-4">
+                    <label class="form-label small fw-semibold">PIN (4 dígitos) *</label>
+                    <input type="text" id="cad-func-pin" class="form-control" maxlength="4" pattern="\d{4}"
+                      placeholder="Ex: 6789" required>
+                  </div>
+                  <div class="col-md-3">
+                    <label class="form-label small fw-semibold">Status</label>
+                    <select id="cad-func-ativo" class="form-select">
+                      <option value="true">Ativo</option>
+                      <option value="false">Inativo</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="d-flex gap-2">
+                  <button type="submit" class="btn btn-success w-100 fw-semibold" id="btn-submit-func">Cadastrar
+                    Funcionário</button>
+                  <button type="button" class="btn btn-outline-secondary d-none" id="btn-cancel-func">Cancelar</button>
+                </div>
+              </form>
+            </div>
+          </div>
+          <div class="card border-0 shadow-sm">
+            <div class="card-body">
+              <h6 class="fw-bold mb-2">Funcionários Cadastrados</h6>
+              <div class="table-responsive">
+                <table class="table table-sm align-middle small mb-0">
+                  <thead class="table-light">
+                    <tr>
+                      <th>Nome</th>
+                      <th>Equipe</th>
+                      <th>Perfil</th>
+                      <th>PIN</th>
+                      <th>Status</th>
+                      <th class="text-end">Ações</th>
+                    </tr>
+                  </thead>
+                  <tbody id="lista-func-cad"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- MODAL DETALHES DA OS -->
+  <div class="modal fade" id="osDetailModal" tabindex="-1">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title fw-bold" id="osModalTitle">Detalhes da OS</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body" id="osModalBody"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL NOVA OS -->
+  <div class="modal fade" id="newOsModal" tabindex="-1">
+    <div class="modal-dialog">
+      <div class="modal-content">
+        <form id="form-new-os">
+          <div class="modal-header">
+            <h5 class="modal-title fw-bold">+ Nova Ordem de Serviço</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+          </div>
+          <div class="modal-body">
+            <div class="mb-2">
+              <label class="form-label small fw-semibold">Nome do Cliente *</label>
+              <input type="text" id="os-cliente" class="form-control" required placeholder="Ex: Padaria Central">
+            </div>
+            <div class="row g-2 mb-2">
+              <div class="col-6">
+                <label class="form-label small fw-semibold">Telefone</label>
+                <input type="text" id="os-telefone" class="form-control" placeholder="(91) 99999-0000">
+              </div>
+              <div class="col-6">
+                <label class="form-label small fw-semibold">Prazo de Entrega *</label>
+                <input type="date" id="os-prazo" class="form-control" required>
+              </div>
+            </div>
+            <div class="mb-2">
+              <label class="form-label small fw-semibold">Endereço da Obra</label>
+              <input type="text" id="os-endereco" class="form-control" placeholder="Rua, Número, Bairro">
+            </div>
+            <div class="row g-2 mb-2">
+              <div class="col-6">
+                <label class="form-label small fw-semibold">Modelo do Toldo *</label>
+                <select id="os-modelo" class="form-select">
+                  <option>Toldo Retrátil Articulado</option>
+                  <option>Toldo Cortina Manual</option>
+                  <option>Toldo Cortina Motorizado</option>
+                  <option>Toldo Fixo Policarbonato</option>
+                  <option>Cobertura Sombreamento</option>
+                </select>
+              </div>
+              <div class="col-6">
+                <label class="form-label small fw-semibold">Cor da Lona / Estrutura</label>
+                <input type="text" id="os-cor" class="form-control" placeholder="Ex: Azul Marinho">
+              </div>
+            </div>
+            <div class="row g-2">
+              <div class="col-7">
+                <label class="form-label small fw-semibold">Medidas (Largura x Avanço) *</label>
+                <input type="text" id="os-medidas" class="form-control" required placeholder="Ex: 4.50m x 2.20m">
+              </div>
+              <div class="col-5">
+                <label class="form-label small fw-semibold">Setor Inicial</label>
+                <select id="os-setor" class="form-select"></select>
+              </div>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancelar</button>
+            <button type="submit" class="btn btn-primary fw-semibold">Salvar OS</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL CONFIGURAÇÃO GOOGLE APPS SCRIPT -->
+  <div class="modal fade" id="configApiModal" tabindex="-1">
+    <div class="modal-dialog">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title fw-bold">⚙️ Conectar Google Sheets (Apps Script)</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <p class="small text-muted">Cole abaixo a URL do App da Web gerada no Google Apps Script (termina em
+            <code>/exec</code>). Deixe em branco para usar o modo demonstração offline.
+          </p>
+          <div class="mb-3">
+            <label class="form-label small fw-semibold">URL do Web App (/exec)</label>
+            <input type="url" id="api-url-input" class="form-control"
+              placeholder="https://script.google.com/macros/s/.../exec">
+          </div>
+          <div class="alert alert-info py-2 small mb-0">A URL fica salva localmente no seu navegador
+            (<code>localStorage</code>). No modo Demo, os dados também são persistidos localmente.</div>
+        </div>
+        <div class="modal-footer">
+          <div class="me-auto d-flex gap-2">
+            <button id="btn-config-clear" type="button" class="btn btn-outline-warning btn-sm">Usar Modo Demo</button>
+            <button id="btn-config-reset" type="button" class="btn btn-outline-danger btn-sm">Resetar Demo</button>
+          </div>
+          <button id="btn-config-save" type="button" class="btn btn-primary">Salvar e Sincronizar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL EDITAR TAREFA -->
+  <div class="modal fade" id="editTarefaModal" tabindex="-1">
+    <div class="modal-dialog">
+      <div class="modal-content">
+        <form id="form-edit-tarefa">
+          <div class="modal-header">
+            <h5 class="modal-title fw-bold">✏️ Editar Tarefa</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+          </div>
+          <div class="modal-body">
+            <input type="hidden" id="edit-task-id">
+            <input type="hidden" id="edit-task-osid">
+            <div class="mb-2">
+              <label class="form-label small fw-semibold">Título da Tarefa *</label>
+              <input type="text" id="edit-task-titulo" class="form-control" required>
+            </div>
+            <div class="mb-2">
+              <label class="form-label small fw-semibold">Equipe *</label>
+              <select id="edit-task-equipe" class="form-select" required></select>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancelar</button>
+            <button type="submit" class="btn btn-primary fw-semibold">Salvar Alterações</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL EDITAR MICROTAREFA -->
+  <div class="modal fade" id="editMicroModal" tabindex="-1">
+    <div class="modal-dialog">
+      <div class="modal-content">
+        <form id="form-edit-micro">
+          <div class="modal-header">
+            <h5 class="modal-title fw-bold">✏️ Editar Microtarefa</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+          </div>
+          <div class="modal-body">
+            <input type="hidden" id="edit-micro-id">
+            <input type="hidden" id="edit-micro-osid">
+            <div class="mb-2">
+              <label class="form-label small fw-semibold">Descrição *</label>
+              <input type="text" id="edit-micro-desc" class="form-control" required>
+            </div>
+            <div class="mb-2">
+              <label class="form-label small fw-semibold">Funcionário</label>
+              <select id="edit-micro-func" class="form-select"></select>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancelar</button>
+            <button type="submit" class="btn btn-primary fw-semibold">Salvar Alterações</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script type="module">
+    // ==================== APP MODULE ====================
+    // Refatorado como módulo ES. Nenhuma função é exposta no `window`.
+    // Chamadas inline do HTML foram removidas e substituídas por event
+    // delegation centralizada nos métodos handleDelegatedClick/Change.
+
+    class ToldoFlowApp {
+
+      constructor() {
+        this.API_URL = localStorage.getItem('toldoflow_api_url') || "";
+
+        this.currentUser = null;
+        this.authEmail = sessionStorage.getItem('toldoflow_auth_email') || '';
+        this.authToken = sessionStorage.getItem('toldoflow_auth_token') || '';
+        this.activeTab = '';
+
+        // 🔽 Carrega DB demo do localStorage (apenas quando offline), senão usa default
+        const demoDb = this.API_URL ? null : this.loadDemoDb();
+
+        this.db = demoDb || {
+          setores: [
+            { id: 1, nome: "Pedido do Cliente", ordem: 1, cor_hex: "#64748b" },
+            { id: 2, nome: "Orçamento", ordem: 2, cor_hex: "#0ea5e9" },
+            { id: 3, nome: "Projeto", ordem: 3, cor_hex: "#8b5cf6" },
+            { id: 4, nome: "Produção", ordem: 4, cor_hex: "#f59e0b" },
+            { id: 5, nome: "Acabamento", ordem: 5, cor_hex: "#10b981" },
+            { id: 6, nome: "Implantação", ordem: 6, cor_hex: "#ef4444" }
+          ],
+          equipes: [
+            { id: 1, nome: "Comercial / Atendimento", setor_id: 1 },
+            { id: 2, nome: "Orçamentistas", setor_id: 2 },
+            { id: 3, nome: "Engenharia e Medição", setor_id: 3 },
+            { id: 4, nome: "Serralheria e Solda", setor_id: 4 },
+            { id: 5, nome: "Corte e Costura de Lona", setor_id: 4 },
+            { id: 6, nome: "Montagem e Qualidade", setor_id: 5 },
+            { id: 7, nome: "Instalação Externa", setor_id: 6 }
+          ],
+          funcionarios: [
+            { id: 1, nome: "Carlos Mendes (Gestor)", equipe_id: 1, perfil: "ADMIN", pin_acesso: "1234", ativo: true, email: "carlosmendes@email.com" },
+            { id: 2, nome: "Ana Paula (Líder PCP)", equipe_id: 4, perfil: "LIDER", pin_acesso: "2222", ativo: true, email: "anapaula@email.com" },
+            { id: 3, nome: "João Silva (Serralheiro)", equipe_id: 4, perfil: "OPERADOR", pin_acesso: "1111", ativo: true, email: "joaosilva@email.com" },
+            { id: 4, nome: "Maria Souza (Costureira)", equipe_id: 5, perfil: "OPERADOR", pin_acesso: "3333", ativo: true, email: "mariasouza@email.com" },
+            { id: 5, nome: "Pedro Rocha (Projetista)", equipe_id: 3, perfil: "OPERADOR", pin_acesso: "4444", ativo: true, email: "pedrorocha@email.com" },
+            { id: 6, nome: "Lucas Lima (Instalador)", equipe_id: 7, perfil: "OPERADOR", pin_acesso: "5555", ativo: true, email: "lucaslima@email.com" }
+          ],
+          ordens_servico: [
+            { id: 101, codigo: "OS-101", cliente_nome: "Padaria Pão Quente", telefone: "(91) 98888-1111", endereco: "Av. Augusto Montenegro, 1200", modelo_toldo: "Toldo Retrátil Articulado", medidas: "5.00m x 2.50m", cor_lona: "Azul Marinho", setor_atual_id: 4, prazo_entrega: "2026-12-20", valor_estimado: 4800, status: "EM_ANDAMENTO" },
+            { id: 102, codigo: "OS-102", cliente_nome: "Residência Dr. Roberto", telefone: "(91) 98888-2222", endereco: "Cond. Greenville, Q4 L12", modelo_toldo: "Toldo Cortina Motorizado", medidas: "3.80m x 2.80m", cor_lona: "Bege Areia", setor_atual_id: 3, prazo_entrega: "2026-12-22", valor_estimado: 3500, status: "EM_ANDAMENTO" },
+            { id: 103, codigo: "OS-103", cliente_nome: "Farmácia Vida", telefone: "(91) 98888-3333", endereco: "Rua Padre Eutíquio, 450", modelo_toldo: "Toldo Fixo Policarbonato", medidas: "4.20m x 1.50m", cor_lona: "Fumê", setor_atual_id: 5, prazo_entrega: "2026-12-18", valor_estimado: 2900, status: "EM_ANDAMENTO" },
+            { id: 104, codigo: "OS-104", cliente_nome: "Bistrô do Porto", telefone: "(91) 98888-4444", endereco: "Estação das Docas, Loja 3", modelo_toldo: "Cobertura Sombreamento", medidas: "6.00m x 4.00m", cor_lona: "Terracota", setor_atual_id: 2, prazo_entrega: "2026-12-28", valor_estimado: 7200, status: "EM_ANDAMENTO" },
+            { id: 105, codigo: "OS-105", cliente_nome: "Clínica Sorriso", telefone: "(91) 98888-5555", endereco: "Tv. Quintino Bocaiúva, 890", modelo_toldo: "Toldo Passarela", medidas: "2.00m x 3.50m", cor_lona: "Branco Gelo", setor_atual_id: 6, prazo_entrega: "2026-12-15", valor_estimado: 3100, status: "EM_ANDAMENTO" }
+          ],
+          tarefas: [
+            { id: 1, os_id: 101, setor_id: 4, equipe_id: 4, titulo: "Fabricação Estrutura Alumínio", status: "EM_ANDAMENTO" },
+            { id: 2, os_id: 101, setor_id: 4, equipe_id: 5, titulo: "Confecção Lona Azul", status: "EM_ANDAMENTO" },
+            { id: 3, os_id: 102, setor_id: 3, equipe_id: 3, titulo: "Medição Fina e Croqui", status: "EM_ANDAMENTO" },
+            { id: 4, os_id: 103, setor_id: 5, equipe_id: 6, titulo: "Pré-montagem e Teste", status: "EM_ANDAMENTO" },
+            { id: 5, os_id: 104, setor_id: 2, equipe_id: 2, titulo: "Levantamento de Custos", status: "EM_ANDAMENTO" },
+            { id: 6, os_id: 105, setor_id: 6, equipe_id: 7, titulo: "Instalação no Local", status: "EM_ANDAMENTO" }
+          ],
+          microtarefas: [
+            { id: 1, tarefa_id: 1, os_id: 101, funcionario_id: 3, descricao: "Cortar tubos de alumínio 5.00m", concluida: true, concluida_em: "2026-12-15 10:30" },
+            { id: 2, tarefa_id: 1, os_id: 101, funcionario_id: 3, descricao: "Soldar braços articulados", concluida: false, concluida_em: "" },
+            { id: 3, tarefa_id: 2, os_id: 101, funcionario_id: 4, descricao: "Cortar lona PVC Azul Marinho", concluida: true, concluida_em: "2026-12-15 14:15" },
+            { id: 4, tarefa_id: 2, os_id: 101, funcionario_id: 4, descricao: "Vulcanizar bainhas e colocar ilhós", concluida: false, concluida_em: "" },
+            { id: 5, tarefa_id: 3, os_id: 102, funcionario_id: 5, descricao: "Conferir nível da parede no cliente", concluida: true, concluida_em: "2026-12-15 09:00" },
+            { id: 6, tarefa_id: 3, os_id: 102, funcionario_id: 5, descricao: "Gerar lista de corte do motor", concluida: false, concluida_em: "" },
+            { id: 7, tarefa_id: 4, os_id: 103, funcionario_id: 2, descricao: "Testar encaixe das chapas de policarbonato", concluida: true, concluida_em: "2026-12-15 16:00" },
+            { id: 8, tarefa_id: 4, os_id: 103, funcionario_id: 2, descricao: "Separar kit de parafusos e embalar", concluida: false, concluida_em: "" },
+            { id: 9, tarefa_id: 5, os_id: 104, funcionario_id: 1, descricao: "Calcular metragem de lona e ferro", concluida: true, concluida_em: "2026-12-15 11:20" },
+            { id: 10, tarefa_id: 6, os_id: 105, funcionario_id: 6, descricao: "Fixar buchas químicas na fachada", concluida: true, concluida_em: "2026-12-16 08:30" },
+            { id: 11, tarefa_id: 6, os_id: 105, funcionario_id: 6, descricao: "Instalar estrutura e coletar assinatura", concluida: false, concluida_em: "" }
+          ],
+          historico_movimentacao: [
+            { id: 1, os_id: 101, setor_origem_id: 3, setor_destino_id: 4, funcionario_id: 2, data_hora: "2026-12-15 08:00", observacao: "Projeto aprovado, liberado para fábrica" },
+            { id: 2, os_id: 103, setor_origem_id: 4, setor_destino_id: 5, funcionario_id: 2, data_hora: "2026-12-15 15:30", observacao: "Produção finalizada sem pendências" },
+            { id: 3, os_id: 105, setor_origem_id: 5, setor_destino_id: 6, funcionario_id: 2, data_hora: "2026-12-16 07:45", observacao: "Saiu para instalação externa" }
+          ]
+        };
+
+        // Modal instances (Bootstrap)
+        this.osModalInstance = null;
+        this.newOsModalInstance = null;
+        this.editTarefaModalInstance = null;
+        this.editMicroModalInstance = null;
+      }
+
+      // ==================== INIT & EVENT BINDING ====================
+      init() {
+        this.updateApiBadges();
+        this.bindEvents();
+      }
+
+      bindEvents() {
+        // --- Navbar ---
+        document.getElementById('btn-config-api').addEventListener('click', () => this.openConfigModal());
+        document.getElementById('btn-sync').addEventListener('click', () => this.syncData());
+        document.getElementById('btn-logout').addEventListener('click', () => this.logout());
+
+        // --- Login screen ---
+        document.getElementById('form-login').addEventListener('submit', (e) => this.login(e));
+        document.getElementById('btn-login-config').addEventListener('click', () => this.openConfigModal());
+
+        // --- Kanban ---
+        document.getElementById('kanban-filter').addEventListener('input', () => this.renderKanban());
+        document.getElementById('btn-create-os').addEventListener('click', () => this.openNewOsModal());
+
+        // --- Cadastros: equipe ---
+        document.getElementById('form-equipe').addEventListener('submit', (e) => this.handleSaveEquipe(e));
+        document.getElementById('btn-cancel-equipe').addEventListener('click', () => this.resetFormEquipe());
+
+        // --- Cadastros: funcionário ---
+        document.getElementById('form-funcionario').addEventListener('submit', (e) => this.handleSaveFuncionario(e));
+        document.getElementById('btn-cancel-func').addEventListener('click', () => this.resetFormFuncionario());
+
+        // --- Modal Nova OS ---
+        document.getElementById('form-new-os').addEventListener('submit', (e) => this.handleCreateOS(e));
+
+        // --- Modal Config API ---
+        document.getElementById('btn-config-clear').addEventListener('click', () => this.clearApiUrl());
+        document.getElementById('btn-config-reset').addEventListener('click', () => this.resetDemo());
+        document.getElementById('btn-config-save').addEventListener('click', () => this.saveApiUrl());
+
+        // --- Modal Editar Tarefa / Micro ---
+        document.getElementById('form-edit-tarefa').addEventListener('submit', (e) => this.handleUpdateTarefa(e));
+        document.getElementById('form-edit-micro').addEventListener('submit', (e) => this.handleUpdateMicro(e));
+
+        // --- Relatórios ---
+        document.getElementById('btn-export-csv').addEventListener('click', () => this.exportCSV());
+        document.getElementById('btn-print-report').addEventListener('click', () => window.print());
+
+        // --- Event delegation (conteúdo dinâmico) ---
+        document.body.addEventListener('click', (e) => this.handleDelegatedClick(e));
+        document.body.addEventListener('change', (e) => this.handleDelegatedChange(e));
+      }
+
+      handleDelegatedClick(e) {
+        const target = e.target.closest('[data-action]');
+        if (!target) return;
+
+        const action = target.dataset.action;
+        const id = target.dataset.id ? Number(target.dataset.id) : null;
+        const osId = target.dataset.osId ? Number(target.dataset.osId) : null;
+
+        switch (action) {
+          case 'switch-tab': this.switchTab(target.dataset.tab); break;
+          case 'open-os': this.openOsModal(osId); break;
+          case 'edit-equipe': this.editEquipe(id); break;
+          case 'delete-equipe': this.deleteEquipe(id); break;
+          case 'edit-func': this.editFuncionario(id); break;
+          case 'delete-func': this.deleteFuncionario(id); break;
+          case 'edit-tarefa': this.editTarefa(id, osId); break;
+          case 'delete-tarefa': this.deleteTarefa(id, osId); break;
+          case 'add-tarefa': this.handleAddTarefa(osId); break;
+          case 'edit-micro': this.editMicro(id, osId); break;
+          case 'delete-micro': this.deleteMicro(id, osId); break;
+          case 'add-micro': this.handleAddMicrotask(osId); break;
+          case 'advance-sector':
+            this.handleAdvanceSector(osId, Number(target.dataset.nextSetorId), target.dataset.nextSetorName);
+            break;
+        }
+      }
+
+      handleDelegatedChange(e) {
+        const target = e.target;
+        if (target.dataset.action === 'toggle-micro') {
+          const microId = Number(target.dataset.microId);
+          const osId = target.dataset.osId ? Number(target.dataset.osId) : null;
+          this.toggleMicro(microId, target.checked, osId);
+        }
+      }
+
+      // ==================== HELPERS ====================
+      escapeHtml(str) {
+        if (str == null) return '';
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      showLoading(msg = "Sincronizando...") {
+        const txt = document.getElementById('loading-text');
+        const ovl = document.getElementById('loading-overlay');
+        if (txt) txt.textContent = msg;
+        if (ovl) ovl.style.display = 'flex';
+      }
+
+      hideLoading() {
+        const ovl = document.getElementById('loading-overlay');
+        if (ovl) ovl.style.display = 'none';
+      }
+
+      updateApiBadges() {
+        const badge = document.getElementById('connection-badge');
+        const loginStatus = document.getElementById('login-api-status');
+        const demoHint = document.getElementById('demo-creds-hint');
+
+        if (this.API_URL) {
+          if (badge) {
+            badge.className = 'badge bg-success';
+            badge.textContent = '🟢 Conectado';
+          }
+          if (loginStatus) {
+            loginStatus.innerHTML = '<span class="text-success fw-semibold">🟢 Conectado ao Google Sheets (Autenticação Segura)</span>';
+          }
+          if (demoHint) demoHint.classList.add('d-none');
+        } else {
+          if (badge) {
+            badge.className = 'badge bg-warning text-dark';
+            badge.textContent = '🟡 Modo Demo';
+          }
+          if (loginStatus) {
+            loginStatus.innerHTML = '<span class="text-warning fw-semibold">🟡 Modo Demo offline ativo</span>';
+          }
+          if (demoHint) demoHint.classList.remove('d-none');
+        }
+      }
+
+      // ==================== PERSISTÊNCIA DEMO ====================
+      loadDemoDb() {
+        try {
+          const raw = localStorage.getItem('toldoflow_demo_db');
+          if (!raw) return null;
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.setores) && Array.isArray(parsed.equipes)
+            && Array.isArray(parsed.funcionarios) && Array.isArray(parsed.ordens_servico)) {
+            return parsed;
+          }
+        } catch (e) { /* ignore */ }
+        return null;
+      }
+
+      saveDemoDb() {
+        if (this.API_URL) return; // não salva em modo online
+        try {
+          localStorage.setItem('toldoflow_demo_db', JSON.stringify(this.db));
+        } catch (e) { /* ignore */ }
+      }
+
+      // ==================== MODO OFFLINE / DEMO ====================
+      handleOfflineAction(payload) {
+        const action = payload.action || '';
+        const db = this.db;
+        const nextId = (arr) =>
+          (arr && arr.length) ? Math.max(...arr.map(x => Number(x.id) || 0)) + 1 : 1;
+
+        // agenda persistência após a mutação do caller
+        if (action !== 'login') {
+          setTimeout(() => this.saveDemoDb(), 0);
+        }
+
+        switch (action) {
+          case 'login': {
+            const email = String(payload.email || '').toLowerCase().trim();
+            const pin = String(payload.pin || '').trim();
+
+            const user = (db.funcionarios || []).find(f => {
+              const isAtivo = f.ativo === true || String(f.ativo).toUpperCase() === 'TRUE';
+              return isAtivo
+                && String(f.email || '').toLowerCase().trim() === email
+                && String(f.pin_acesso || '').trim() === pin;
+            });
+
+            if (!user) {
+              return { status: 'error', message: 'E-mail ou PIN inválidos (modo demo).' };
+            }
+
+            return {
+              status: 'ok',
+              offline: true,
+              user: {
+                id: user.id,
+                nome: user.nome,
+                email: user.email,
+                perfil: user.perfil,
+                equipe_id: user.equipe_id
+              },
+              token: 'offline-demo-token',
+              data: db // mesma referência (não clonar!)
+            };
+          }
+
+          case 'createEquipe':
+            return { status: 'ok', offline: true, id: nextId(db.equipes) };
+
+          case 'createFuncionario':
+            return { status: 'ok', offline: true, id: nextId(db.funcionarios) };
+
+          case 'createTarefa':
+            return { status: 'ok', offline: true, id: nextId(db.tarefas) };
+
+          case 'addMicrotask':
+            return { status: 'ok', offline: true, id: nextId(db.microtarefas) };
+
+          case 'createOS': {
+            const nextOsId = nextId(db.ordens_servico);
+            return {
+              status: 'ok',
+              offline: true,
+              id: nextOsId,
+              codigo: `OS-${nextOsId}`
+            };
+          }
+
+          case 'updateEquipe':
+          case 'deleteEquipe':
+          case 'updateFuncionario':
+          case 'deleteFuncionario':
+          case 'updateTarefa':
+          case 'deleteTarefa':
+          case 'updateMicrotask':
+          case 'deleteMicrotask':
+          case 'toggleMicrotask':
+          case 'advanceSector':
+            return { status: 'ok', offline: true };
+
+          default:
+            return { status: 'ok', offline: true };
+        }
+      }
+
+      // ==================== COMUNICAÇÃO GS ====================
+      async postToSheets(payload) {
+        // 🔽 MODO DEMO OFFLINE (não há URL configurada)
+        if (!this.API_URL) {
+          return this.handleOfflineAction(payload);
+        }
+
+        this.showLoading("Sincronizando com a planilha...");
+        try {
+          const bodyPayload = { ...payload };
+          if (bodyPayload.action !== 'login') {
+            bodyPayload.auth_email = this.authEmail;
+            bodyPayload.auth_token = this.authToken;
+          }
+
+          const res = await fetch(this.API_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify(bodyPayload)
+          });
+          const json = await res.json();
+
+          if (json.status === 'error' && String(json.message).toLowerCase().includes('sessão')) {
+            alert(json.message);
+            this.logout();
+          }
+          return json;
+        } catch (err) {
+          console.error(err);
+          alert("Erro de comunicação com o Google Sheets.");
+          return { status: 'error' };
+        } finally {
+          this.hideLoading();
+        }
+      }
+
+      async syncData() {
+        this.updateApiBadges();
+        if (!this.currentUser || !this.authEmail || !this.authToken) return;
+
+        if (this.currentUser._lastPin) {
+          const res = await this.postToSheets({
+            action: 'login',
+            email: this.authEmail,
+            pin: this.currentUser._lastPin
+          });
+          if (res.status === 'ok' && res.data) {
+            this.db = res.data;
+            this.authToken = res.token;
+            sessionStorage.setItem('toldoflow_auth_token', this.authToken);
+            this.refreshCurrentView();
+          }
+        } else {
+          this.refreshCurrentView();
+        }
+      }
+
+      // ==================== CONFIG URL ====================
+      openConfigModal() {
+        document.getElementById('api-url-input').value = this.API_URL;
+        new bootstrap.Modal(document.getElementById('configApiModal')).show();
+      }
+
+      saveApiUrl() {
+        const val = document.getElementById('api-url-input').value.trim();
+        this.API_URL = val;
+        localStorage.setItem('toldoflow_api_url', val);
+        const modalEl = document.getElementById('configApiModal');
+        if (modalEl) {
+          const inst = bootstrap.Modal.getInstance(modalEl);
+          if (inst) inst.hide();
+        }
+        this.updateApiBadges();
+
+        // Se estava logado e mudou para online, recarrega para buscar dados do servidor
+        if (this.currentUser && val) {
+          window.location.reload();
+        }
+      }
+
+      clearApiUrl() {
+        this.API_URL = '';
+        localStorage.removeItem('toldoflow_api_url');
+        const input = document.getElementById('api-url-input');
+        if (input) input.value = '';
+        const modalEl = document.getElementById('configApiModal');
+        if (modalEl) {
+          const inst = bootstrap.Modal.getInstance(modalEl);
+          if (inst) inst.hide();
+        }
+        this.updateApiBadges();
+
+        // Se estava logado, recarrega para limpar estado (db do servidor -> demo)
+        if (this.currentUser) {
+          window.location.reload();
+        }
+      }
+
+      resetDemo() {
+        localStorage.removeItem('toldoflow_demo_db');
+        localStorage.removeItem('toldoflow_api_url');
+        const modalEl = document.getElementById('configApiModal');
+        if (modalEl) {
+          const inst = bootstrap.Modal.getInstance(modalEl);
+          if (inst) inst.hide();
+        }
+        window.location.reload();
+      }
+
+      // ==================== LOGIN ====================
+      async login(e) {
+        if (e && e.preventDefault) e.preventDefault();
+
+        const emailEl = document.getElementById('login-email-input');
+        const pinEl = document.getElementById('login-pin-input');
+        const alertEl = document.getElementById('login-alert');
+
+        const email = emailEl ? emailEl.value.trim().toLowerCase() : '';
+        const pin = pinEl ? pinEl.value.trim() : '';
+
+        if (!email || !pin) {
+          if (alertEl) {
+            alertEl.textContent = 'Informe seu e-mail e PIN de acesso.';
+            alertEl.classList.remove('d-none');
+          }
+          return;
+        }
+
+        // 🔽 Não bloqueia mais por ausência de API_URL — o postToSheets decide
+        const res = await this.postToSheets({ action: 'login', email, pin });
+
+        if (res.status === 'ok' && res.user && res.data) {
+          if (alertEl) alertEl.classList.add('d-none');
+
+          this.db = res.data;
+          this.authEmail = String(res.user.email || email).trim().toLowerCase();
+          this.authToken = res.token;
+          this.currentUser = { ...res.user, _lastPin: pin };
+
+          sessionStorage.setItem('toldoflow_auth_email', this.authEmail);
+          sessionStorage.setItem('toldoflow_auth_token', this.authToken);
+
+          document.getElementById('login-screen').classList.add('d-none');
+          document.getElementById('main-navbar').classList.remove('d-none');
+          document.getElementById('app-content').classList.remove('d-none');
+          document.getElementById('user-info').textContent = `${this.currentUser.nome} (${this.currentUser.perfil})`;
+          if (pinEl) pinEl.value = '';
+
+          this.buildMenuByRole();
+        } else {
+          if (alertEl) {
+            alertEl.textContent = res.message || 'E-mail ou PIN inválidos.';
+            alertEl.classList.remove('d-none');
+          }
+        }
+      }
+
+      logout() {
+        this.currentUser = null;
+        this.authEmail = '';
+        this.authToken = '';
+        this.db = {
+          setores: [],
+          equipes: [],
+          funcionarios: [],
+          ordens_servico: [],
+          tarefas: [],
+          microtarefas: [],
+          historico_movimentacao: []
+        };
+        sessionStorage.removeItem('toldoflow_auth_email');
+        sessionStorage.removeItem('toldoflow_auth_token');
+
+        document.getElementById('main-navbar').classList.add('d-none');
+        document.getElementById('app-content').classList.add('d-none');
+        document.getElementById('login-screen').classList.remove('d-none');
+        window.location.reload();
+      }
+
+      buildMenuByRole() {
+        const p = String(this.currentUser.perfil).toUpperCase();
+        let tabs = [];
+
+        const view_worker = document.querySelector('#view-worker');
+        const view_kanban = document.querySelector('#view-kanban');
+        const view_dashboard = document.querySelector('#view-dashboard');
+        const view_cadastros = document.querySelector('#view-cadastros');
+        const view_reports = document.querySelector('#view-reports');
+
+        if (p === 'OPERADOR') {
+          tabs = [
+            { id: 'worker', label: '👷 Minhas Microtarefas' }
+          ];
+          document.getElementById('btn-create-os').classList.add('d-none');
+          view_kanban.replaceChildren();
+          view_dashboard.replaceChildren();
+          view_cadastros.replaceChildren();
+          view_reports.replaceChildren();
+        } else if (p === 'LIDER') {
+          tabs = [
+            { id: 'kanban', label: '📋 Kanban & Equipes' },
+            { id: 'worker', label: '👷 Minhas Microtarefas' },
+            { id: 'cadastros', label: '👥 Cadastros' },
+            { id: 'reports', label: '📄 Relatórios' }
+          ];
+          document.getElementById('btn-create-os').classList.remove('d-none');
+          view_dashboard.replaceChildren();
+        } else {
+          tabs = [
+            { id: 'kanban', label: '📋 Kanban Produção' },
+            { id: 'worker', label: '👷 Área do Funcionário' },
+            { id: 'dashboard', label: '📊 Dashboard Gestão' },
+            { id: 'cadastros', label: '👥 Cadastros' },
+            { id: 'reports', label: '📄 Relatórios' }
+          ];
+          document.getElementById('btn-create-os').classList.remove('d-none');
+        }
+
+        const menuUl = document.getElementById('menu-tabs');
+        menuUl.innerHTML = tabs.map(t => `
+      <li class="nav-item">
+        <button type="button" class="nav-link btn btn-link text-decoration-none" id="nav-${t.id}" data-action="switch-tab" data-tab="${t.id}">${t.label}</button>
+      </li>
+    `).join('');
+
+        this.switchTab(tabs[0].id);
+      }
+
+      switchTab(tabId) {
+        this.activeTab = tabId;
+
+        ['worker', 'kanban', 'dashboard', 'reports', 'cadastros'].forEach(id => {
+          document.getElementById(`view-${id}`).classList.add('d-none');
+          const navBtn = document.getElementById(`nav-${id}`);
+          if (navBtn) navBtn.classList.remove('active', 'fw-bold', 'text-white');
+        });
+
+        document.getElementById(`view-${tabId}`).classList.remove('d-none');
+        const activeBtn = document.getElementById(`nav-${tabId}`);
+        if (activeBtn) activeBtn.classList.add('active', 'fw-bold', 'text-white');
+
+        this.refreshCurrentView();
+      }
+
+      refreshCurrentView() {
+        if (!this.currentUser) return;
+        if (this.activeTab === 'worker') this.renderWorkerView();
+        if (this.activeTab === 'kanban') this.renderKanban();
+        if (this.activeTab === 'dashboard') this.renderDashboard();
+        if (this.activeTab === 'reports') this.renderReports();
+        if (this.activeTab === 'cadastros') this.renderCadastros();
+      }
+
+      getOsProgress(os) {
+        const sectorTasks = this.db.tarefas.filter(t =>
+          Number(t.os_id) === Number(os.id) &&
+          Number(t.setor_id) === Number(os.setor_atual_id)
+        );
+        const taskIds = sectorTasks.map(t => Number(t.id));
+        const micros = this.db.microtarefas.filter(m => taskIds.includes(Number(m.tarefa_id)));
+
+        const total = micros.length;
+        const done = micros.filter(m => m.concluida === true || String(m.concluida).toUpperCase() === 'TRUE').length;
+        const pct = total === 0 ? 100 : Math.round((done / total) * 100);
+
+        return { total, done, pct, sectorTasks, micros };
+      }
+
+      // ==================== ÁREA DO FUNCIONÁRIO ====================
+      renderWorkerView() {
+        const myMicros = this.db.microtarefas.filter(m => Number(m.funcionario_id) === Number(this.currentUser.id));
+        const pending = myMicros.filter(m => !(m.concluida === true || String(m.concluida).toUpperCase() === 'TRUE')).length;
+        document.getElementById('worker-counter').textContent = `${pending} pendente(s) / ${myMicros.length} total`;
+
+        const container = document.getElementById('worker-list');
+        if (myMicros.length === 0) {
+          container.innerHTML = `<div class="col-12"><div class="alert alert-light border">Nenhuma microtarefa atribuída ao seu perfil no momento.</div></div>`;
+          return;
+        }
+
+        const grouped = {};
+        myMicros.forEach(m => { if (!grouped[m.os_id]) grouped[m.os_id] = []; grouped[m.os_id].push(m); });
+
+        container.innerHTML = Object.keys(grouped).map(osId => {
+          const os = this.db.ordens_servico.find(o => Number(o.id) === Number(osId));
+          if (!os) return '';
+          const setor = this.db.setores.find(s => Number(s.id) === Number(os.setor_atual_id)) || { nome: 'Setor', cor_hex: '#0d6efd' };
+
+          const itemsHtml = grouped[osId].map(m => {
+            const isDone = (m.concluida === true || String(m.concluida).toUpperCase() === 'TRUE');
+            const tarefa = this.db.tarefas.find(t => Number(t.id) === Number(m.tarefa_id));
+
+            return `
+          <div class="micro-item d-flex align-items-start gap-2 mb-2 ${isDone ? 'done' : ''}">
+            <input type="checkbox" class="form-check-input form-check-input-lg mt-1"
+                   ${isDone ? 'checked' : ''}
+                   data-action="toggle-micro" data-micro-id="${m.id}">
+            <div class="flex-grow-1">
+              <div class="micro-title fw-semibold">${m.descricao}</div>
+              <div class="text-muted small">Bloco: ${tarefa ? tarefa.titulo : '-'} ${m.concluida_em ? '• Concluído em ' + m.concluida_em : ''}</div>
+            </div>
+          </div>
+        `;
+          }).join('');
+
+          return `
+        <div class="col-md-6">
+          <div class="card border-0 shadow-sm h-100" style="border-top: 4px solid ${setor.cor_hex} !important;">
+            <div class="card-body">
+              <div class="d-flex justify-content-between align-items-center mb-2">
+                <span class="badge" style="background-color: ${setor.cor_hex};">${setor.nome}</span>
+                <span class="small fw-bold text-muted">Entrega: ${os.prazo_entrega}</span>
+              </div>
+              <h5 class="fw-bold mb-1">${os.codigo} - ${os.cliente_nome}</h5>
+              <p class="small text-muted mb-3">${os.modelo_toldo} • <strong>${os.medidas}</strong> (${os.cor_lona})</p>
+              ${itemsHtml}
+            </div>
+          </div>
+        </div>
+      `;
+        }).join('');
+      }
+
+      // ==================== CADASTROS ====================
+      renderCadastros() {
+        document.getElementById('cad-eq-setor').innerHTML =
+          this.db.setores.map(s => `<option value="${s.id}">${s.nome}</option>`).join('');
+
+        document.getElementById('cad-func-equipe').innerHTML = this.db.equipes.map(e => {
+          const setor = this.db.setores.find(s => Number(s.id) === Number(e.setor_id));
+          return `<option value="${e.id}">${e.nome} (${setor ? setor.nome : ''})</option>`;
+        }).join('');
+
+        document.getElementById('lista-equipes-cad').innerHTML = this.db.equipes.map(e => {
+          const setor = this.db.setores.find(s => Number(s.id) === Number(e.setor_id));
+          return `<li class="list-group-item d-flex justify-content-between align-items-center px-0 gap-2">
+        <div>
+          <div class="fw-semibold">${e.nome}</div>
+          <span class="badge bg-secondary">${setor ? setor.nome : '-'}</span>
+        </div>
+        <div class="btn-group btn-group-sm">
+          <button type="button" class="btn btn-outline-primary" data-action="edit-equipe" data-id="${e.id}" title="Editar">✏️</button>
+          <button type="button" class="btn btn-outline-danger" data-action="delete-equipe" data-id="${e.id}" title="Apagar">🗑️</button>
+        </div>
+      </li>`;
+        }).join('');
+
+        document.getElementById('lista-func-cad').innerHTML = this.db.funcionarios.map(f => {
+          const eq = this.db.equipes.find(e => Number(e.id) === Number(f.equipe_id));
+          const isAtivo = f.ativo === true || String(f.ativo).toUpperCase() === 'TRUE';
+
+          return `<tr>
+        <td>
+          <div class="fw-semibold">${f.nome}</div>
+          <div class="small text-muted">${f.email || '-'}</div>
+        </td>
+        <td>${eq ? eq.nome : '-'}</td>
+        <td><span class="badge bg-info text-dark">${f.perfil}</span></td>
+        <td><code>••••</code></td>
+        <td>${isAtivo ? '<span class="badge bg-success">Ativo</span>' : '<span class="badge bg-secondary">Inativo</span>'}</td>
+        <td class="text-end text-nowrap">
+          <button type="button" class="btn btn-outline-primary btn-sm py-0 px-2" data-action="edit-func" data-id="${f.id}" title="Editar">✏️</button>
+          <button type="button" class="btn btn-outline-danger btn-sm py-0 px-2" data-action="delete-func" data-id="${f.id}" title="Apagar">🗑️</button>
+        </td>
+      </tr>`;
+        }).join('');
+      }
+
+      // ---- EQUIPES ----
+      editEquipe(id) {
+        const eq = this.db.equipes.find(e => Number(e.id) === Number(id));
+        if (!eq) return;
+
+        document.getElementById('cad-eq-id').value = eq.id;
+        document.getElementById('cad-eq-nome').value = eq.nome;
+        document.getElementById('cad-eq-setor').value = eq.setor_id;
+        document.getElementById('titulo-form-equipe').textContent = `✏️ Editando Equipe #${eq.id}`;
+        document.getElementById('btn-submit-equipe').textContent = 'Salvar Alterações';
+        document.getElementById('btn-cancel-equipe').classList.remove('d-none');
+      }
+
+      resetFormEquipe() {
+        document.getElementById('cad-eq-id').value = '';
+        document.getElementById('cad-eq-nome').value = '';
+        document.getElementById('titulo-form-equipe').textContent = '+ Nova Equipe';
+        document.getElementById('btn-submit-equipe').textContent = 'Cadastrar Equipe';
+        document.getElementById('btn-cancel-equipe').classList.add('d-none');
+      }
+
+      async handleSaveEquipe(e) {
+        e.preventDefault();
+
+        const id = document.getElementById('cad-eq-id').value;
+        const nome = document.getElementById('cad-eq-nome').value.trim();
+        const setor_id = Number(document.getElementById('cad-eq-setor').value);
+        const action = id ? 'updateEquipe' : 'createEquipe';
+        const payload = id ? { action, id: Number(id), nome, setor_id } : { action, nome, setor_id };
+
+        const res = await this.postToSheets(payload);
+
+        if (res.status === 'ok') {
+          if (id) {
+            const idx = this.db.equipes.findIndex(x => Number(x.id) === Number(id));
+            if (idx !== -1) this.db.equipes[idx] = { id: Number(id), nome, setor_id };
+          } else {
+            const novoId = res.id || (this.db.equipes.length ? Math.max(...this.db.equipes.map(x => Number(x.id))) + 1 : 1);
+            this.db.equipes.push({ id: novoId, nome, setor_id });
+          }
+          this.renderCadastros();
+          this.resetFormEquipe();
+          alert(id ? 'Equipe atualizada!' : 'Equipe cadastrada!');
+        }
+      }
+
+      async deleteEquipe(id) {
+        const temFunc = this.db.funcionarios.some(f => Number(f.equipe_id) === Number(id));
+        if (temFunc) { alert('Não é possível apagar: existem funcionários vinculados.'); return; }
+        if (!confirm('Apagar esta equipe?')) return;
+
+        const res = await this.postToSheets({ action: 'deleteEquipe', id: Number(id) });
+
+        if (res.status === 'ok') {
+          this.db.equipes = this.db.equipes.filter(x => Number(x.id) !== Number(id));
+          this.renderCadastros();
+          this.resetFormEquipe();
+        }
+      }
+
+      // ---- FUNCIONÁRIOS ----
+      editFuncionario(id) {
+        const f = this.db.funcionarios.find(x => Number(x.id) === Number(id));
+        if (!f) return;
+
+        document.getElementById('cad-func-id').value = f.id;
+        document.getElementById('cad-func-nome').value = f.nome;
+        const emailEl = document.getElementById('cad-func-email');
+        if (emailEl) emailEl.value = f.email || '';
+        document.getElementById('cad-func-equipe').value = f.equipe_id;
+        document.getElementById('cad-func-perfil').value = f.perfil;
+
+        const pinEl = document.getElementById('cad-func-pin');
+        if (pinEl) {
+          pinEl.value = '';
+          pinEl.required = false;
+          pinEl.placeholder = 'Deixe em branco para manter o PIN atual';
+        }
+
+        document.getElementById('cad-func-ativo').value = String(f.ativo === true || String(f.ativo).toUpperCase() === 'TRUE');
+        document.getElementById('titulo-form-func').textContent = `✏️ Editando Funcionário #${f.id}`;
+        document.getElementById('btn-submit-func').textContent = 'Salvar Alterações';
+        document.getElementById('btn-cancel-func').classList.remove('d-none');
+      }
+
+      resetFormFuncionario() {
+        document.getElementById('cad-func-id').value = '';
+        document.getElementById('cad-func-nome').value = '';
+        const emailEl = document.getElementById('cad-func-email');
+        if (emailEl) emailEl.value = '';
+        const pinEl = document.getElementById('cad-func-pin');
+        if (pinEl) {
+          pinEl.value = '';
+          pinEl.required = true;
+          pinEl.placeholder = 'PIN (ex: 1234)';
+        }
+        document.getElementById('cad-func-ativo').value = 'true';
+        document.getElementById('titulo-form-func').textContent = '+ Novo Funcionário';
+        document.getElementById('btn-submit-func').textContent = 'Cadastrar Funcionário';
+        document.getElementById('btn-cancel-func').classList.add('d-none');
+      }
+
+      async handleSaveFuncionario(e) {
+        e.preventDefault();
+
+        const id = document.getElementById('cad-func-id').value;
+        const nome = document.getElementById('cad-func-nome').value.trim();
+        const emailEl = document.getElementById('cad-func-email');
+        const email = emailEl ? emailEl.value.trim().toLowerCase() : '';
+        const equipe_id = Number(document.getElementById('cad-func-equipe').value);
+        const perfil = document.getElementById('cad-func-perfil').value;
+        const pin_acesso = document.getElementById('cad-func-pin').value.trim();
+        const ativo = document.getElementById('cad-func-ativo').value === 'true';
+
+        if (!email) { alert('Informe o e-mail do funcionário.'); return; }
+        if (!id && !pin_acesso) { alert('Informe o PIN de acesso inicial.'); return; }
+
+        const action = id ? 'updateFuncionario' : 'createFuncionario';
+        const payload = id
+          ? { action, id: Number(id), nome, email, equipe_id, perfil, pin_acesso, ativo }
+          : { action, nome, email, equipe_id, perfil, pin_acesso };
+
+        const res = await this.postToSheets(payload);
+
+        if (res.status === 'ok') {
+          if (id) {
+            const idx = this.db.funcionarios.findIndex(x => Number(x.id) === Number(id));
+            if (idx !== -1) {
+              this.db.funcionarios[idx] = { ...this.db.funcionarios[idx], id: Number(id), nome, email, equipe_id, perfil, ativo };
+              // 👇 em modo demo, mantém o PIN antigo se não foi informado
+              if (!this.API_URL && pin_acesso) {
+                this.db.funcionarios[idx].pin_acesso = pin_acesso;
+              }
+            }
+            if (Number(this.currentUser.id) === Number(id)) {
+              this.authEmail = email;
+              sessionStorage.setItem('toldoflow_auth_email', this.authEmail);
+              if (pin_acesso) this.currentUser._lastPin = pin_acesso;
+              await this.syncData();
+            }
+          } else {
+            const novoId = res.id || (this.db.funcionarios.length ? Math.max(...this.db.funcionarios.map(x => Number(x.id))) + 1 : 1);
+            this.db.funcionarios.push({ id: novoId, nome, email, equipe_id, perfil, pin_acesso, ativo: true });
+          }
+          this.renderCadastros();
+          this.resetFormFuncionario();
+          alert(id ? 'Funcionário atualizado!' : 'Funcionário cadastrado!');
+        } else {
+          alert(res.message || 'Erro ao salvar funcionário.');
+        }
+      }
+
+      async deleteFuncionario(id) {
+        if (this.currentUser && Number(this.currentUser.id) === Number(id)) {
+          alert('Você não pode apagar o próprio usuário.');
+          return;
+        }
+        if (!confirm('Apagar este funcionário permanentemente?')) return;
+
+        const res = await this.postToSheets({ action: 'deleteFuncionario', id: Number(id) });
+
+        if (res.status === 'ok') {
+          this.db.funcionarios = this.db.funcionarios.filter(x => Number(x.id) !== Number(id));
+          this.renderCadastros();
+          this.resetFormFuncionario();
+        }
+      }
+
+      // ==================== TOGGLE MICRO ====================
+      async toggleMicro(microId, newState, reopenModalOsId = null) {
+        const m = this.db.microtarefas.find(item => Number(item.id) === Number(microId));
+        if (!m) return;
+
+        m.concluida = newState;
+        m.concluida_em = newState ? new Date().toISOString().slice(0, 16).replace('T', ' ') : '';
+
+        this.refreshCurrentView();
+        if (reopenModalOsId) this.renderOsModalContent(reopenModalOsId);
+
+        await this.postToSheets({ action: 'toggleMicrotask', id: microId, concluida: newState });
+      }
+
+      // ==================== KANBAN ====================
+      renderKanban() {
+        const term = document.getElementById('kanban-filter').value.toLowerCase();
+        const sortedSetores = [...this.db.setores].sort((a, b) => Number(a.ordem) - Number(b.ordem));
+
+        document.getElementById('kanban-container').innerHTML = sortedSetores.map(setor => {
+          const cards = this.db.ordens_servico.filter(os =>
+            Number(os.setor_atual_id) === Number(setor.id) &&
+            (String(os.codigo).toLowerCase().includes(term) || String(os.cliente_nome).toLowerCase().includes(term))
+          );
+
+          const cardsHtml = cards.map(os => {
+            const prog = this.getOsProgress(os);
+            const isLate = String(os.prazo_entrega) < "2026-12-16";
+
+            return `
+          <div class="os-card" style="border-left-color: ${setor.cor_hex};"
+               data-action="open-os" data-os-id="${os.id}">
+            <div class="d-flex justify-content-between align-items-center mb-1">
+              <span class="fw-bold small text-secondary">${os.codigo}</span>
+              <span class="badge ${isLate ? 'bg-danger' : 'bg-light text-dark border'}">${os.prazo_entrega}</span>
+            </div>
+            <div class="fw-bold text-dark mb-1">${os.cliente_nome}</div>
+            <div class="small text-muted mb-2">${os.modelo_toldo}<br><strong>${os.medidas}</strong> • ${os.cor_lona}</div>
+            <div class="progress mb-1" style="height: 6px;">
+              <div class="progress-bar bg-success" style="width: ${prog.pct}%;"></div>
+            </div>
+            <div class="d-flex justify-content-between small text-muted">
+              <span>Microtarefas: ${prog.done}/${prog.total}</span>
+              <strong>${prog.pct}%</strong>
+            </div>
+          </div>
+        `;
+          }).join('');
+
+          return `
+        <div class="kanban-col">
+          <div class="d-flex justify-content-between align-items-center pb-2 mb-2 border-bottom border-2"
+               style="border-color: ${setor.cor_hex} !important;">
+            <span class="fw-bold small text-uppercase">${setor.ordem}. ${setor.nome}</span>
+            <span class="badge bg-dark rounded-pill">${cards.length}</span>
+          </div>
+          <div class="kanban-cards">${cardsHtml || '<div class="text-center text-muted small py-3">Nenhuma OS</div>'}</div>
+        </div>
+      `;
+        }).join('');
+      }
+
+      // ==================== MODAL OS ====================
+      openOsModal(osId) {
+        this.renderOsModalContent(osId);
+        if (!this.osModalInstance) {
+          this.osModalInstance = new bootstrap.Modal(document.getElementById('osDetailModal'));
+        }
+        this.osModalInstance.show();
+      }
+
+      renderOsModalContent(osId) {
+        const os = this.db.ordens_servico.find(o => Number(o.id) === Number(osId));
+        if (!os) return;
+
+        const setor = this.db.setores.find(s => Number(s.id) === Number(os.setor_atual_id));
+        const prog = this.getOsProgress(os);
+        const canManage = String(this.currentUser.perfil).toUpperCase() !== 'OPERADOR';
+
+        document.getElementById('osModalTitle').innerHTML =
+          `${os.codigo} - ${os.cliente_nome} <span class="badge ms-2" style="background:${setor.cor_hex}">${setor.nome}</span>`;
+
+        const tasksHtml = prog.sectorTasks.map(t => {
+          const eq = this.db.equipes.find(e => Number(e.id) === Number(t.equipe_id));
+          const micros = this.db.microtarefas.filter(m => Number(m.tarefa_id) === Number(t.id));
+
+          const microsHtml = micros.map(m => {
+            const func = this.db.funcionarios.find(f => Number(f.id) === Number(m.funcionario_id));
+            const isDone = (m.concluida === true || String(m.concluida).toUpperCase() === 'TRUE');
+            const canEditMicro = canManage;
+
+            return `
+          <div class="micro-item d-flex align-items-center gap-2 mb-2 py-2 ${isDone ? 'done' : ''}">
+            <input type="checkbox" class="form-check-input"
+                   ${isDone ? 'checked' : ''}
+                   data-action="toggle-micro" data-micro-id="${m.id}" data-os-id="${os.id}">
+            <div class="flex-grow-1">
+              <div class="micro-title small fw-semibold">${m.descricao}</div>
+              <div class="text-primary" style="font-size: 0.75rem;">👤 ${func ? func.nome : 'Não atribuído'}</div>
+            </div>
+            ${canEditMicro ? `
+              <div class="btn-group btn-group-sm">
+                <button type="button" class="btn btn-outline-primary py-0 px-2"
+                        data-action="edit-micro" data-id="${m.id}" data-os-id="${os.id}" title="Editar">✏️</button>
+                <button type="button" class="btn btn-outline-danger py-0 px-2"
+                        data-action="delete-micro" data-id="${m.id}" data-os-id="${os.id}" title="Apagar">🗑️</button>
+              </div>
+            ` : ''}
+          </div>
+        `;
+          }).join('');
+
+          return `
+        <div class="border rounded p-3 mb-3 bg-light">
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <strong class="small">📌 ${t.titulo}</strong>
+            <div class="d-flex gap-2 align-items-center">
+              <span class="badge bg-secondary">${eq ? eq.nome : 'Equipe'}</span>
+              ${canManage ? `
+                <div class="btn-group btn-group-sm">
+                  <button type="button" class="btn btn-outline-primary py-0 px-2"
+                          data-action="edit-tarefa" data-id="${t.id}" data-os-id="${os.id}" title="Editar tarefa">✏️</button>
+                  <button type="button" class="btn btn-outline-danger py-0 px-2"
+                          data-action="delete-tarefa" data-id="${t.id}" data-os-id="${os.id}" title="Apagar tarefa">🗑️</button>
+                </div>
+              ` : ''}
+            </div>
+          </div>
+          ${microsHtml || '<div class="text-muted small">Sem microtarefas</div>'}
+        </div>
+      `;
+        }).join('');
+
+        const addTarefaForm = canManage ? `
+      <div class="border border-dashed rounded p-3 bg-white mb-3" style="border-style: dashed !important;">
+        <div class="fw-bold small mb-2">+ Nova Tarefa neste Setor</div>
+        <div class="row g-2">
+          <div class="col-md-6">
+            <input type="text" id="new-task-titulo" class="form-control form-control-sm" placeholder="Título da tarefa...">
+          </div>
+          <div class="col-md-4">
+            <select id="new-task-equipe" class="form-select form-select-sm">
+              ${this.db.equipes.map(e => `<option value="${e.id}">${e.nome}</option>`).join('')}
+            </select>
+          </div>
+          <div class="col-md-2">
+            <button type="button" class="btn btn-success btn-sm w-100"
+                    data-action="add-tarefa" data-os-id="${os.id}">+ Add</button>
+          </div>
+        </div>
+      </div>
+    ` : '';
+
+        const activeFuncs = this.db.funcionarios.filter(f => f.ativo === true || String(f.ativo).toUpperCase() === 'TRUE');
+        const addMicroForm = canManage
+          ? (prog.sectorTasks.length > 0
+            ? `
+          <div class="border border-dashed rounded p-3 bg-white mb-3" style="border-style: dashed !important;">
+            <div class="fw-bold small mb-2">+ Atribuir Nova Microtarefa</div>
+            <div class="row g-2">
+              <div class="col-md-4">
+                <label class="form-label small mb-0">Tarefa *</label>
+                <select id="new-micro-tarefa" class="form-select form-select-sm">
+                  ${prog.sectorTasks.map(t => `<option value="${t.id}">${t.titulo}</option>`).join('')}
+                </select>
+              </div>
+              <div class="col-md-4">
+                <label class="form-label small mb-0">Descrição *</label>
+                <input type="text" id="new-micro-desc" class="form-control form-control-sm" placeholder="Descrição...">
+              </div>
+              <div class="col-md-3">
+                <label class="form-label small mb-0">Funcionário</label>
+                <select id="new-micro-func" class="form-select form-select-sm">
+                  ${activeFuncs.map(f => `<option value="${f.id}">${f.nome}</option>`).join('')}
+                </select>
+              </div>
+              <div class="col-md-1 d-flex align-items-end">
+                <button type="button" class="btn btn-primary btn-sm w-100"
+                        data-action="add-micro" data-os-id="${os.id}">+</button>
+              </div>
+            </div>
+          </div>
+        `
+            : `<div class="alert alert-warning small py-2">Crie uma <strong>Tarefa</strong> primeiro para poder adicionar microtarefas.</div>`)
+          : '';
+
+        const sortedSetores = [...this.db.setores].sort((a, b) => Number(a.ordem) - Number(b.ordem));
+        const idx = sortedSetores.findIndex(s => Number(s.id) === Number(setor.id));
+        const nextSetor = idx >= 0 && idx < sortedSetores.length - 1 ? sortedSetores[idx + 1] : null;
+
+        const advanceSection = (canManage && nextSetor) ? `
+      <button type="button" class="btn ${prog.pct === 100 ? 'btn-success' : 'btn-outline-secondary'} fw-semibold"
+              ${prog.pct < 100 ? 'disabled' : ''}
+              data-action="advance-sector"
+              data-os-id="${os.id}"
+              data-next-setor-id="${nextSetor.id}"
+              data-next-setor-name="${this.escapeHtml(nextSetor.nome)}">
+        Avançar para ${this.escapeHtml(nextSetor.nome)} ➔
+      </button>
+    ` : '';
+
+        document.getElementById('osModalBody').innerHTML = `
+      <div class="row g-2 small bg-light p-2 rounded mb-3">
+        <div class="col-sm-6"><strong>Modelo:</strong> ${os.modelo_toldo}</div>
+        <div class="col-sm-6"><strong>Medidas:</strong> ${os.medidas} (${os.cor_lona})</div>
+        <div class="col-sm-6"><strong>Endereço:</strong> ${os.endereco || '-'}</div>
+        <div class="col-sm-6"><strong>Prazo:</strong> ${os.prazo_entrega}</div>
+      </div>
+      ${tasksHtml || '<p class="text-muted small">Nenhuma tarefa registrada neste setor.</p>'}
+      ${addTarefaForm}
+      ${addMicroForm}
+      <div class="d-flex justify-content-between align-items-center border-top pt-3">
+        <span class="small text-muted">Conclusão do setor: <strong>${prog.pct}%</strong> ${prog.pct < 100 ? '(Conclua tudo para avançar)' : ''}</span>
+        ${advanceSection}
+      </div>
+    `;
+      }
+
+      // ==================== CRUD TAREFAS ====================
+      editTarefa(id, osId) {
+        const t = this.db.tarefas.find(x => Number(x.id) === Number(id));
+        if (!t) return;
+
+        document.getElementById('edit-task-id').value = t.id;
+        document.getElementById('edit-task-osid').value = osId || '';
+        document.getElementById('edit-task-titulo').value = t.titulo;
+
+        const eqSel = document.getElementById('edit-task-equipe');
+        eqSel.innerHTML = this.db.equipes.map(e => `<option value="${e.id}">${e.nome}</option>`).join('');
+        eqSel.value = t.equipe_id;
+
+        if (!this.editTarefaModalInstance) {
+          this.editTarefaModalInstance = new bootstrap.Modal(document.getElementById('editTarefaModal'));
+        }
+        this.editTarefaModalInstance.show();
+      }
+
+      async handleUpdateTarefa(e) {
+        e.preventDefault();
+
+        const id = Number(document.getElementById('edit-task-id').value);
+        const osIdRaw = document.getElementById('edit-task-osid').value;
+        const osId = osIdRaw ? Number(osIdRaw) : null;
+        const titulo = document.getElementById('edit-task-titulo').value.trim();
+        const equipe_id = Number(document.getElementById('edit-task-equipe').value);
+
+        if (!titulo) { alert('Informe o título'); return; }
+
+        const res = await this.postToSheets({ action: 'updateTarefa', id, titulo, equipe_id });
+
+        if (res.status === 'ok') {
+          const t = this.db.tarefas.find(x => Number(x.id) === Number(id));
+          if (t) { t.titulo = titulo; t.equipe_id = equipe_id; }
+          this.editTarefaModalInstance.hide();
+          if (osId) this.renderOsModalContent(osId);
+          this.renderKanban();
+        } else {
+          alert(res.message || 'Erro ao atualizar tarefa.');
+        }
+      }
+
+      async deleteTarefa(id, osId) {
+        const micros = this.db.microtarefas.filter(m => Number(m.tarefa_id) === Number(id));
+        const msg = micros.length
+          ? `Esta tarefa possui ${micros.length} microtarefa(s) vinculada(s). Apagar tudo?`
+          : 'Tem certeza que deseja apagar esta tarefa?';
+
+        if (!confirm(msg)) return;
+
+        const res = await this.postToSheets({ action: 'deleteTarefa', id });
+
+        if (res.status === 'ok') {
+          this.db.microtarefas = this.db.microtarefas.filter(m => Number(m.tarefa_id) !== Number(id));
+          this.db.tarefas = this.db.tarefas.filter(t => Number(t.id) !== Number(id));
+          if (osId) this.renderOsModalContent(osId);
+          this.renderKanban();
+        } else {
+          alert(res.message || 'Erro ao apagar tarefa.');
+        }
+      }
+
+      async handleAddTarefa(osId) {
+        const titulo = document.getElementById('new-task-titulo').value.trim();
+        const equipe_id = Number(document.getElementById('new-task-equipe').value);
+
+        if (!titulo) { alert('Informe um título para a tarefa.'); return; }
+
+        const os = this.db.ordens_servico.find(o => Number(o.id) === Number(osId));
+        if (!os) return;
+
+        const res = await this.postToSheets({
+          action: 'createTarefa',
+          os_id: osId,
+          setor_id: os.setor_atual_id,
+          equipe_id,
+          titulo
+        });
+
+        if (res.status === 'ok') {
+          const newId = res.id || Date.now();
+          this.db.tarefas.push({
+            id: newId,
+            os_id: osId,
+            setor_id: os.setor_atual_id,
+            equipe_id,
+            titulo,
+            status: 'EM_ANDAMENTO'
+          });
+          this.renderOsModalContent(osId);
+          this.renderKanban();
+        }
+      }
+
+      // ==================== CRUD MICROTAREFAS ====================
+      editMicro(id, osId) {
+        const m = this.db.microtarefas.find(x => Number(x.id) === Number(id));
+        if (!m) return;
+
+        document.getElementById('edit-micro-id').value = m.id;
+        document.getElementById('edit-micro-osid').value = osId || '';
+        document.getElementById('edit-micro-desc').value = m.descricao;
+
+        const funcSel = document.getElementById('edit-micro-func');
+        funcSel.innerHTML = this.db.funcionarios.map(f => `<option value="${f.id}">${f.nome}</option>`).join('');
+        funcSel.value = m.funcionario_id;
+
+        if (!this.editMicroModalInstance) {
+          this.editMicroModalInstance = new bootstrap.Modal(document.getElementById('editMicroModal'));
+        }
+        this.editMicroModalInstance.show();
+      }
+
+      async handleUpdateMicro(e) {
+        e.preventDefault();
+
+        const id = Number(document.getElementById('edit-micro-id').value);
+        const osIdRaw = document.getElementById('edit-micro-osid').value;
+        const osId = osIdRaw ? Number(osIdRaw) : null;
+        const descricao = document.getElementById('edit-micro-desc').value.trim();
+        const funcionario_id = Number(document.getElementById('edit-micro-func').value);
+
+        if (!descricao) { alert('Informe a descrição'); return; }
+
+        const res = await this.postToSheets({ action: 'updateMicrotask', id, descricao, funcionario_id });
+
+        if (res.status === 'ok') {
+          const m = this.db.microtarefas.find(x => Number(x.id) === Number(id));
+          if (m) { m.descricao = descricao; m.funcionario_id = funcionario_id; }
+          this.editMicroModalInstance.hide();
+          if (osId) this.renderOsModalContent(osId);
+          this.refreshCurrentView();
+        } else {
+          alert(res.message || 'Erro ao atualizar microtarefa.');
+        }
+      }
+
+      async deleteMicro(id, osId) {
+        if (!confirm('Apagar esta microtarefa?')) return;
+
+        const res = await this.postToSheets({ action: 'deleteMicrotask', id });
+
+        if (res.status === 'ok') {
+          this.db.microtarefas = this.db.microtarefas.filter(m => Number(m.id) !== Number(id));
+          if (osId) this.renderOsModalContent(osId);
+          this.refreshCurrentView();
+        } else {
+          alert(res.message || 'Erro ao apagar microtarefa.');
+        }
+      }
+
+      async handleAddMicrotask(osId) {
+        const tarefaSel = document.getElementById('new-micro-tarefa');
+        if (!tarefaSel) { alert('Crie uma tarefa primeiro para adicionar microtarefas.'); return; }
+
+        const tarefaId = Number(tarefaSel.value);
+        const desc = document.getElementById('new-micro-desc').value.trim();
+        const funcId = Number(document.getElementById('new-micro-func').value);
+
+        if (!desc) { alert('Informe a descrição da microtarefa.'); return; }
+        if (!tarefaId) { alert('Selecione uma tarefa.'); return; }
+
+        const os = this.db.ordens_servico.find(o => Number(o.id) === Number(osId));
+        if (!os) return;
+
+        const res = await this.postToSheets({
+          action: 'addMicrotask',
+          os_id: osId,
+          setor_id: os.setor_atual_id,
+          tarefa_id: tarefaId,
+          funcionario_id: funcId,
+          descricao: desc
+        });
+
+        if (res.status === 'ok') {
+          this.db.microtarefas.push({
+            id: res.id || Date.now(),
+            tarefa_id: tarefaId,
+            os_id: osId,
+            funcionario_id: funcId,
+            descricao: desc,
+            concluida: false,
+            concluida_em: ''
+          });
+          this.renderOsModalContent(osId);
+          this.renderKanban();
+        }
+      }
+
+      // ==================== AVANÇAR SETOR ====================
+      async handleAdvanceSector(osId, nextSetorId, nextSetorName) {
+        const os = this.db.ordens_servico.find(o => Number(o.id) === Number(osId));
+        if (!os) return;
+
+        const oldSetorId = os.setor_atual_id;
+        const defaultEq = this.db.equipes.find(e => Number(e.setor_id) === Number(nextSetorId)) || this.db.equipes[0];
+
+        const res = await this.postToSheets({
+          action: 'advanceSector',
+          os_id: osId,
+          next_setor_id: nextSetorId,
+          next_setor_nome: nextSetorName,
+          funcionario_id: this.currentUser.id,
+          default_equipe_id: defaultEq ? defaultEq.id : 1
+        });
+
+        if (res.status === 'ok') {
+          os.setor_atual_id = nextSetorId;
+
+          this.db.historico_movimentacao.push({
+            id: Date.now(),
+            os_id: osId,
+            setor_origem_id: oldSetorId,
+            setor_destino_id: nextSetorId,
+            funcionario_id: this.currentUser.id,
+            data_hora: new Date().toISOString().slice(0, 16).replace('T', ' '),
+            observacao: 'Avanço via Kanban'
+          });
+
+          const newTaskId = Date.now() + 2;
+          this.db.tarefas.push({
+            id: newTaskId, os_id: osId, setor_id: nextSetorId,
+            equipe_id: defaultEq ? defaultEq.id : 1,
+            titulo: `Etapa ${nextSetorName}`, status: 'EM_ANDAMENTO'
+          });
+          this.db.microtarefas.push({
+            id: newTaskId + 1, tarefa_id: newTaskId, os_id: osId,
+            funcionario_id: this.currentUser.id,
+            descricao: `Conferência inicial - ${nextSetorName}`,
+            concluida: false, concluida_em: ''
+          });
+
+          if (this.osModalInstance) this.osModalInstance.hide();
+          this.renderKanban();
+        }
+      }
+
+      // ==================== NOVA OS ====================
+      openNewOsModal() {
+        const sel = document.getElementById('os-setor');
+        sel.innerHTML = [...this.db.setores]
+          .sort((a, b) => a.ordem - b.ordem)
+          .map(s => `<option value="${s.id}">${s.ordem}. ${s.nome}</option>`).join('');
+
+        document.getElementById('os-prazo').value = '2026-12-26';
+
+        if (!this.newOsModalInstance) {
+          this.newOsModalInstance = new bootstrap.Modal(document.getElementById('newOsModal'));
+        }
+        this.newOsModalInstance.show();
+      }
+
+      async handleCreateOS(e) {
+        e.preventDefault();
+
+        const payload = {
+          action: 'createOS',
+          cliente_nome: document.getElementById('os-cliente').value.trim(),
+          telefone: document.getElementById('os-telefone').value.trim(),
+          endereco: document.getElementById('os-endereco').value.trim(),
+          modelo_toldo: document.getElementById('os-modelo').value,
+          cor_lona: document.getElementById('os-cor').value.trim(),
+          medidas: document.getElementById('os-medidas').value.trim(),
+          setor_atual_id: Number(document.getElementById('os-setor').value),
+          prazo_entrega: document.getElementById('os-prazo').value,
+          funcionario_id: this.currentUser.id
+        };
+
+        const res = await this.postToSheets(payload);
+
+        if (res.status === 'ok') {
+          const newId = res.id || (100 + this.db.ordens_servico.length + 1);
+          const newCode = res.codigo || `OS-${newId}`;
+
+          // 🔽 payload limpo (sem campos `action`/`funcionario_id`)
+          this.db.ordens_servico.push({
+            id: newId,
+            codigo: newCode,
+            cliente_nome: payload.cliente_nome,
+            telefone: payload.telefone,
+            endereco: payload.endereco,
+            modelo_toldo: payload.modelo_toldo,
+            cor_lona: payload.cor_lona,
+            medidas: payload.medidas,
+            setor_atual_id: payload.setor_atual_id,
+            prazo_entrega: payload.prazo_entrega,
+            valor_estimado: 0,
+            status: 'EM_ANDAMENTO'
+          });
+
+          const tId = Date.now();
+          this.db.tarefas.push({
+            id: tId, os_id: newId, setor_id: payload.setor_atual_id,
+            equipe_id: 1, titulo: 'Checklist Inicial', status: 'EM_ANDAMENTO'
+          });
+          this.db.microtarefas.push({
+            id: tId + 1, tarefa_id: tId, os_id: newId,
+            funcionario_id: this.currentUser.id,
+            descricao: 'Validar medidas e especificações técnicas',
+            concluida: false, concluida_em: ''
+          });
+
+          this.newOsModalInstance.hide();
+          e.target.reset();
+          this.renderKanban();
+        }
+      }
+
+      // ==================== DASHBOARD ====================
+      renderDashboard() {
+        const totalOs = this.db.ordens_servico.length;
+        const totalMicros = this.db.microtarefas.length;
+        const doneMicros = this.db.microtarefas.filter(m => m.concluida === true || String(m.concluida).toUpperCase() === 'TRUE').length;
+        const pctDone = totalMicros ? Math.round((doneMicros / totalMicros) * 100) : 0;
+        const lateCount = this.db.ordens_servico.filter(o => String(o.prazo_entrega) < "2026-12-16").length;
+
+        document.getElementById('kpi-row').innerHTML = `
+      <div class="col-6 col-lg-3"><div class="card border-0 shadow-sm p-3"><div class="small text-muted fw-bold">OS EM PRODUÇÃO</div><div class="fs-2 fw-bold text-dark">${totalOs}</div></div></div>
+      <div class="col-6 col-lg-3"><div class="card border-0 shadow-sm p-3"><div class="small text-muted fw-bold">MICROTAREFAS FEITAS</div><div class="fs-2 fw-bold text-success">${doneMicros}/${totalMicros}</div></div></div>
+      <div class="col-6 col-lg-3"><div class="card border-0 shadow-sm p-3"><div class="small text-muted fw-bold">TAXA DE EXECUÇÃO</div><div class="fs-2 fw-bold text-primary">${pctDone}%</div></div></div>
+      <div class="col-6 col-lg-3"><div class="card border-0 shadow-sm p-3"><div class="small text-muted fw-bold">PRAZO CRÍTICO</div><div class="fs-2 fw-bold text-danger">${lateCount}</div></div></div>
+    `;
+
+        document.getElementById('chart-sectors').innerHTML = [...this.db.setores]
+          .sort((a, b) => a.ordem - b.ordem).map(s => {
+            const count = this.db.ordens_servico.filter(o => Number(o.setor_atual_id) === Number(s.id)).length;
+            const pct = totalOs ? Math.round((count / totalOs) * 100) : 0;
+            return `<div class="mb-3">
+          <div class="d-flex justify-content-between small mb-1"><span>${s.nome}</span><strong>${count} OS (${pct}%)</strong></div>
+          <div class="progress" style="height: 10px;"><div class="progress-bar" style="width:${pct}%; background-color:${s.cor_hex};"></div></div>
+        </div>`;
+          }).join('');
+
+        document.getElementById('chart-workers').innerHTML = this.db.funcionarios.map(f => {
+          const tasks = this.db.microtarefas.filter(m => Number(m.funcionario_id) === Number(f.id));
+          const done = tasks.filter(m => m.concluida === true || String(m.concluida).toUpperCase() === 'TRUE').length;
+          const pct = tasks.length ? Math.round((done / tasks.length) * 100) : 0;
+          return `<div class="mb-3">
+        <div class="d-flex justify-content-between small mb-1"><span>${f.nome}</span><strong>${done}/${tasks.length} (${pct}%)</strong></div>
+        <div class="progress" style="height: 10px;"><div class="progress-bar bg-primary" style="width:${pct}%;"></div></div>
+      </div>`;
+        }).join('');
+      }
+
+      // ==================== RELATÓRIOS ====================
+      renderReports() {
+        document.getElementById('report-os-body').innerHTML = this.db.ordens_servico.map(os => {
+          const setor = this.db.setores.find(s => Number(s.id) === Number(os.setor_atual_id)) || { nome: '-', cor_hex: '#666' };
+          const prog = this.getOsProgress(os);
+          const isLate = String(os.prazo_entrega) < "2026-12-16";
+
+          return `<tr>
+        <td class="fw-bold">${os.codigo}</td>
+        <td>${os.cliente_nome}</td>
+        <td>${os.modelo_toldo} (${os.medidas})</td>
+        <td><span class="badge" style="background:${setor.cor_hex}">${setor.nome}</span></td>
+        <td>${prog.done}/${prog.total} (${prog.pct}%)</td>
+        <td>${os.prazo_entrega}</td>
+        <td><span class="badge ${isLate ? 'bg-danger' : 'bg-success'}">${isLate ? 'Atrasado' : 'No Prazo'}</span></td>
+      </tr>`;
+        }).join('');
+
+        document.getElementById('report-hist-body').innerHTML = [...this.db.historico_movimentacao].reverse().map(h => {
+          const os = this.db.ordens_servico.find(o => Number(o.id) === Number(h.os_id));
+          const orig = this.db.setores.find(s => Number(s.id) === Number(h.setor_origem_id));
+          const dest = this.db.setores.find(s => Number(s.id) === Number(h.setor_destino_id));
+          const func = this.db.funcionarios.find(f => Number(f.id) === Number(h.funcionario_id));
+
+          return `<tr>
+        <td>${h.data_hora}</td>
+        <td class="fw-bold">${os ? os.codigo : h.os_id}</td>
+        <td>${orig ? orig.nome : h.setor_origem_id}</td>
+        <td>${dest ? dest.nome : h.setor_destino_id}</td>
+        <td>${func ? func.nome : '-'}</td>
+        <td>${h.observacao || '-'}</td>
+      </tr>`;
+        }).join('');
+      }
+
+      exportCSV() {
+        let csv = "Codigo;Cliente;Modelo;Medidas;Cor;Setor_Atual;Progresso;Prazo\n";
+        this.db.ordens_servico.forEach(os => {
+          const setor = this.db.setores.find(s => Number(s.id) === Number(os.setor_atual_id));
+          const prog = this.getOsProgress(os);
+          csv += `${os.codigo};${os.cliente_nome};${os.modelo_toldo};${os.medidas};${os.cor_lona};${setor ? setor.nome : ''};${prog.pct}%;${os.prazo_entrega}\n`;
+        });
+
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'Relatorio_ToldoFlow_OS.csv';
+        a.click();
+      }
+    }
+
+    // ==================== BOOTSTRAP ====================
+    const app = new ToldoFlowApp();
+    app.init();
+  </script>
+</body>
+
+</html>
